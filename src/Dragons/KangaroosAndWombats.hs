@@ -90,12 +90,13 @@ instance ToJSON Location where
     [ "x" .= x, "y" .= y ]
 
 instance ToJSON GameState where
-  toJSON (State t cap bnd brd history) = object
+  toJSON (State t cap bnd brd history walks) = object
     [ "turn" .= t
     , "captor" .= cap
     , "bounds" .= bnd
     , "board" .= jsonBoard brd
     , "history" .= history
+    , "walks" .= walks
     ]
     where
       jsonBoard :: Board -> Value
