@@ -1,7 +1,7 @@
 {-|
 Module      : KangaroosAndWombats
 Description : The logic and rules of the Kangaroos And Wombats board game
-Copyright   : (c) 2022 The Australian National University
+Copyright   : (c) 2023 The Australian National University
 License     : AllRightsReserved
 
 This module contains the data types, rules, and logic for the
@@ -15,7 +15,7 @@ so that you can use them in your code in AI.hs. In particular
 you should look out for functions that update the game state.
 
 You are welcome to ask questions about the code in this
-module in public posts on piazza.
+module in public posts on Ed.
 -}
 module KangaroosAndWombats where
 
@@ -29,14 +29,15 @@ import           GHC.Generics    (Generic)
 data Course = COMP1100 | COMP1130
 
 -- | The game state contains
---  1. What the current turn is.
---  2. Whether that move is part of a capturing sequence, and if so,
---     that sequence.
---  3. The size and configuration of the board
---  4. The current occupation of each piece on the board, and
---  5. A history of previous boards that could possibly be repeated.
+--   1. The current turn state
+--   2. Whether or not a captor is in the middle of their successive jumps.
+--   3. The board dimensions.
+--   4. The Board (matrix of all nodes/squares).
+--   5. A tuple containing the last Walk moves of (player1, player2).
+--   6. An Int representing the numebr of Walks in a row
+--      (when the limit is hit here, the game ends in a draw).
 data GameState = 
-  State Turn (Maybe Captor) (Int, Int) Board (Maybe Move, Maybe Move)
+  State Turn (Maybe Captor) (Int, Int) Board (Maybe Move, Maybe Move) Int
   deriving (Eq, Show)
 
 -- | It is either a player's turn, or the game is over.
@@ -69,34 +70,31 @@ data Square
   deriving (Eq, Show)
 
 turn :: GameState -> Turn
-turn (State trn _ _ _ _) = trn
+turn (State trn _ _ _ _ _) = trn
 
 -- | Given a function to update a Turn, update a whole GameState
 adjustTurn :: (Turn -> Turn) -> GameState -> GameState
-adjustTurn f (State trn cap bnds brd history) = 
-  State (f trn) cap bnds brd history
+adjustTurn f (State trn cap bnds brd history walks) = 
+  State (f trn) cap bnds brd history walks
 
 -- | Given a Turn, set Turn in a GameState to that value.
 setTurn :: Turn -> GameState -> GameState
 setTurn trn = adjustTurn (\_ -> trn)
 
 bounds :: GameState -> (Int, Int)
-bounds (State _ _ bnds _ _) = bnds
+bounds (State _ _ bnds _ _ _) = bnds
 
 board :: GameState -> Board
-board (State _ _ _ brd _) = brd
+board (State _ _ _ brd _ _) = brd
 
 setBoard :: Board -> GameState -> GameState
-setBoard brd (State trn cap bnds _ history) = 
-  State trn cap bnds brd history
+setBoard brd (State trn cap bnds _ history walks) = 
+  State trn cap bnds brd history walks
 
 -- | Given two random numbers x and y, and a board (colummns, rows)
 -- initialise the gamestate, filling the first two and last two rows
 -- with Kangaroos and Wombats respectively except for positions (x, y)
 -- and positions (y, x) on the board, which are left blank.
---
--- COMP1100 will use the given board dimensions.
--- COMP1130 will add two to the board dimensions given.
 initialState :: Course -> Int -> Int -> (Int, Int) -> GameState
 initialState course x y (c',r') = finishedSetup
   where
@@ -123,7 +121,8 @@ initialState course x y (c',r') = finishedSetup
     mtsq _ = Empty
 
     fullstate :: GameState
-    fullstate = State (Turn Player1) Nothing (c,r) blocks (Nothing, Nothing)
+    fullstate = 
+      State (Turn Player1) Nothing (c,r) blocks (Nothing, Nothing) 0
     
     blocks :: Board
     blocks = kangaroos ++ middle ++ wombats
@@ -206,12 +205,12 @@ clearSquare :: Location -> GameState -> GameState
 clearSquare loc = setSquare loc Empty
 
 setCaptor :: Captor -> GameState -> GameState
-setCaptor c (State trn _ dims brd history) = 
-  State trn (Just c) dims brd history
+setCaptor c (State trn _ dims brd history walks) = 
+  State trn (Just c) dims brd history walks
 
 clearCaptor :: GameState -> GameState
-clearCaptor (State trn _ dims brd history) = 
-  State trn Nothing dims brd history
+clearCaptor (State trn _ dims brd history walks) = 
+  State trn Nothing dims brd history walks
 
 -- | filter neighbourhood of a given location with this predicate
 -- to get the half of the neighbours that are either right of or
@@ -225,7 +224,7 @@ half (Location x y) (Location x' y') = x < x' || (x == x' && y > y')
 neighbourhood :: GameState -> Location -> [Location]
 neighbourhood state loc = 
   case state of
-    (State _ _ dimensions _ _)
+    (State _ _ dimensions _ _ _)
       | fst (missingEdges dimensions loc) ->
           snd (missingEdges dimensions loc)
       | otherwise -> filter (onBoard state) (map (operate (+) loc) directions)
@@ -334,10 +333,10 @@ moveTo (Move _ _ to) = Just to
 setLastMove :: Move -> GameState -> GameState
 setLastMove move state =
   case state of
-    State trn cap dims brd (p1move, p2move) -> 
+    State trn cap dims brd (p1move, p2move) walks -> 
       case trn of
-        Turn Player1 -> State trn cap dims brd (Just move, p2move)
-        Turn Player2 -> State trn cap dims brd (p1move, Just move)
+        Turn Player1 -> State trn cap dims brd (Just move, p2move) walks
+        Turn Player2 -> State trn cap dims brd (p1move, Just move) walks
         _ -> state
 
 -- | Only apply a move if it is valid.
@@ -350,6 +349,29 @@ applyMove course move state
 -- | Check whether a Move is legal in a given GameState.
 validateMove :: Course -> GameState -> Move -> Bool
 validateMove _ state move = move `elem` legalMoves state
+
+
+-- | increase the number of successive walks if necessary, reset them
+--   to zero.
+checkWalks :: Move -> GameState -> GameState
+checkWalks move state =
+  case move of
+    Move Walk _ _ -> succCount state
+    _ -> zeroCount state
+
+  where
+  succCount :: GameState -> GameState
+  succCount s =
+    case s of
+      (State trn cap dims brd hstry walks) ->
+        (State trn cap dims brd hstry (walks + 1))
+
+  zeroCount :: GameState -> GameState
+  zeroCount s =
+    case s of
+      (State trn cap dims brd history _) ->
+        State trn cap dims brd history 0
+          
 
 -- | Given a Move and a GameState, make that move in the GameState.
 -- Note that this function does not check the validity of the input Move
@@ -367,8 +389,9 @@ makeMove move state =
               eat :: GameState -> GameState
               eat = 
                 case moveType of
-                  Walk -> setLastMove move
-                  Jump -> (setLastMove move) 
+                  Walk -> (checkWalks move) . (setLastMove move)
+                  Jump -> (checkWalks move) 
+                            . (setLastMove move) 
                             . (clearSquare loc) 
                             . (setCaptor (Captor to))
               
@@ -389,23 +412,34 @@ makeMove move state =
 
 -- | Set the next turn in the game state:
 --
--- 1. If the current board exists in our history, or there
---    are too many boards in our history, it's a draw.
--- 2. If the other player can move, it is their turn.
--- 3. If the other player cannot, the game is over; the current player wins. 
+-- 1. If the number of successive walks exceeds the dimension of the board
+--    draw the game.
+-- 2. If a current jumping piece has more jumps, it may make them.
+-- 3. If the other player can move, it is their turn.
+-- 4. If the other player cannot, the game is over; the current player wins. 
 nextTurn :: Move -> GameState -> GameState
-nextTurn move state =
-  case state of
-    (State (Turn p) (Just (Captor _)) dim brd hstry) -> 
-      case (legalMoves state) of
-        [] -> nextTurn move (State (Turn p) Nothing dim brd hstry)
-        (_ : _) -> state
-    (State (Turn p) Nothing dim brd hstry) -> 
-      case (legalMoves (State (Turn (otherPlayer p)) Nothing dim brd hstry)) of
-        [] -> State (GameOver (Winner p)) Nothing dim brd hstry
-        (_ : _) -> State (Turn (otherPlayer p)) Nothing dim brd hstry
-    _ -> state    
-
+nextTurn move state
+  | tooManyWalks state = 
+    case state of
+      (State _ cap dim brd hstry walks) -> 
+        (State (GameOver Draw) cap dim brd hstry walks)
+  | otherwise =
+    case state of
+      (State (Turn p) (Just (Captor _)) dim brd hstry walks) -> 
+        case (legalMoves state) of
+          [] -> nextTurn move (State (Turn p) Nothing dim brd hstry walks)
+          (_ : _) -> state
+      (State (Turn p) Nothing dim brd hstry walks) -> 
+        case (legalMoves 
+            (State (Turn (otherPlayer p)) Nothing dim brd hstry walks)) of
+          [] -> State (GameOver (Winner p)) Nothing dim brd hstry walks
+          (_ : _) -> State (Turn (otherPlayer p)) Nothing dim brd hstry walks
+      _ -> state    
+    where
+      tooManyWalks :: GameState -> Bool
+      tooManyWalks s =
+        case s of
+          (State _ _ dims _ _ walks) -> walks > (fst dims * snd dims)
 
 -- | Given a GameState, what moves are possible?
 -- This list will be empty only if the game is over,
@@ -414,8 +448,8 @@ nextTurn move state =
 legalMoves :: GameState -> [Move]
 legalMoves state =
   case state of
-    (State (GameOver _) _ _ _ _) -> []
-    (State (Turn _) (Just (Captor loc)) _ _ _) -> moreJumps
+    (State (GameOver _) _ _ _ _ _) -> []
+    (State (Turn _) (Just (Captor loc)) _ _ _ _) -> moreJumps
       where
         moreJumps :: [Move]
         moreJumps = filter jumpTest (possibleCaptures state)
@@ -424,21 +458,20 @@ legalMoves state =
         jumpTest (Move Jump from _) = from == loc
         jumpTest _ = False
 
-    (State (Turn player) Nothing _ _ _) -> 
+    (State (Turn player) Nothing _ _ _ _) -> 
       case (possibleCaptures state) of
         [] -> filter (not . lastMove) (moves player)
-        _ -> filter (not . lastMove) (possibleCaptures state)
+        _ -> possibleCaptures state
 
     where
       lastMove :: Move -> Bool
       lastMove (Move _ from to) = 
         case state of
-          State (Turn Player1) _ _ _ (Just (Move _ from' to'), _) ->
+          State (Turn Player1) _ _ _ (Just (Move _ from' to'), _ ) _ ->
             from == to' && to == from'      
-          State (Turn Player2) _ _ _ (_, Just (Move _ from' to')) -> 
+          State (Turn Player2) _ _ _ (_, Just (Move _ from' to')) _ -> 
             from == to' && to == from'
           _ -> False
-
 
       moves :: Player -> [Move]
       moves p = 
@@ -464,8 +497,8 @@ validJumpDirection me enemy neighbour =
 possibleCaptures :: GameState -> [Move]
 possibleCaptures state = 
   case state of
-    (State (GameOver _) _ _ _ _) -> []
-    (State (Turn p) _ _ _ _) -> jumps
+    (State (GameOver _) _ _ _ _ _) -> []
+    (State (Turn p) _ _ _ _ _) -> jumps
       where
       -- locations of all player's pieces
       playerPieces :: [Location]

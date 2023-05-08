@@ -12,11 +12,11 @@ import           Testing
 
 kangaroosAndWombatsTests :: Test
 kangaroosAndWombatsTests = TestGroup "KangaroosAndWomabts" 
-   [ initialStateTests COMP1100 0 0 (4, 5)
+   [ initialStateTests COMP1100 0 0 (4, 5) 
    , legalMovesTests
    , countPiecesTests
    , applyMoveTests
-  ]
+   ]
 
 boardWidths :: GameState -> [Int]
 boardWidths = map length . board
@@ -58,7 +58,7 @@ countPiecesTests = TestGroup "countPieces"
    [ Test "on ordinary board"
        (assertEqual 
          (countPieces (State (Turn Player1) Nothing (4, 5) testBoard 
-           (Nothing, Nothing)))
+           (Nothing, Nothing) 0))
          (7, 7))
    ]
 
@@ -113,20 +113,23 @@ applyMoveTests = TestGroup "applyMove" $ concat
         (assertEqual
           (applyMove COMP1100
             (Move Walk (Location 1 1) (Location 1 2))
-            (State (Turn Player1) Nothing (4, 5) testBoard (Nothing, Nothing)))
+            (State (Turn Player1) Nothing (4, 5) testBoard 
+              (Nothing, Nothing) 0))
           (Just 
             (State (Turn Player2) Nothing (4, 5) testBoard'
-              (Just (Move Walk (Location 1 1) (Location 1 2)), Nothing))))
+              (Just (Move Walk (Location 1 1) (Location 1 2)), Nothing) 1)))
     ], 
     [ Test "second player, first move, jump, turn changing, captor update"
         (assertEqual
           (applyMove COMP1100
             (Move Jump (Location 1 3) (Location 1 1))
             (State (Turn Player2) Nothing (4, 5) testBoard'
-              (Just (Move Walk (Location 1 1) (Location 1 2)), Nothing)))
+              (Just (Move Walk (Location 1 1) (Location 1 2)), Nothing) 1))
             (Just (State (Turn Player1) Nothing (4, 5)
             testBoard'' (Just (Move Walk (Location 1 1) (Location 1 2)),
-                         Just (Move Jump (Location 1 3) (Location 1 1))))))
+                         Just (Move Jump (Location 1 3) (Location 1 1))) 0)))
 
     ]
   ]  
+
+
