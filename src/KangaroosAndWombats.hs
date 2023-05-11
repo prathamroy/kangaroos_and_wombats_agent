@@ -219,7 +219,7 @@ half :: Location -> Location -> Bool
 half (Location x y) (Location x' y') = x < x' || (x == x' && y > y')
 
 -- | Given a GameState and a Location, return all the Locations
--- adjacent to that Location in the given GameState
+-- adjacent to that Location in the given GameState, i.e
 -- [Location 0 0, Location 1 0, Location 2 0, Location 1 0]
 neighbourhood :: GameState -> Location -> [Location]
 neighbourhood state loc = 
@@ -241,7 +241,7 @@ neighbourhood state loc =
 -- This is grossly inelegant and my programming license should be revoked,
 -- but we're short on time and this has minimal impact on the structure
 -- of the rest of the code.
--- The tuple here is a bit strange, but it saves me pattern matching
+-- The tuple here is a bit strange, but it saves me guarding
 -- through all these guards twice. Really we should redesign this 
 -- properly by representing the board as a graph via adjacency matrices
 -- or adjacency lists.
@@ -415,6 +415,7 @@ makeMove move state =
 -- 1. If the number of successive walks exceeds the dimension of the board
 --    draw the game.
 -- 2. If a current jumping piece has more jumps, it may make them.
+--    (This does not end the turn, rather they take an 'extra' turn.)
 -- 3. If the other player can move, it is their turn.
 -- 4. If the other player cannot, the game is over; the current player wins. 
 nextTurn :: Move -> GameState -> GameState
