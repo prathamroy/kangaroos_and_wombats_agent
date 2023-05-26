@@ -37,40 +37,51 @@ ais = [ ("FLM", NoLookahead firstLegalMove),
 firstLegalMove :: GameState -> Move
 firstLegalMove state = head (legalMoves state)
 
+
+-- | A greedy algorithm implementation that uses a fixed lookahead depth.
 greedy :: GameState -> Move
 greedy state = nextMove state 2
 
--- Heuristic function with lookahead.
+
+-- | A heuristic function with lookahead.
 heuristic :: Int -> Player -> GameState -> Int
 heuristic depth player state
   | depth <= 0 = evaluateState player state
   | otherwise =
     let moves = legalMoves state
-        nextStates = map (\move -> fromJust (applyMove COMP1100 move state)) moves
+        nextStates = map (\move -> fromJust (applyMove COMP1100 move 
+                     state)) moves
         opponent = otherPlayer player
-        opponentHeuristics = map (\nextState -> heuristic (depth - 1) opponent nextState) nextStates
+        opponentHeuristics = map (\nextState -> heuristic (depth - 1) 
+                             opponent nextState) nextStates
         bestOpponentHeuristic = maximum opponentHeuristics
     in bestOpponentHeuristic - evaluateState player state
 
--- Evaluate the game state based on the number of pieces for the player.
+
+-- | Evaluates the game state based on the number of pieces for the player.
 evaluateState :: Player -> GameState -> Int
 evaluateState player state = case player of
   Player1 -> fst (countPieces state)
   Player2 -> snd (countPieces state)
 
--- Chooses the move with the highest heuristic value.
+
+-- | Chooses the move with the highest heuristic value.
 nextMove :: GameState -> Int -> Move
-nextMove state depth = snd $ maximumBy (\(h1, _) (h2, _) -> compare h1 h2) moves
+nextMove state depth = snd $ maximumBy (\(h1, _) (h2, _) -> 
+                       compare h1 h2) moves
   where
-    moves = [(heuristic depth (getPlayer state) nextState, move) | (Just nextState, move) <- nextRound state (legalMoves state)]
+    moves = [(heuristic depth (getPlayer state) nextState, move) | 
+            (Just nextState, move) <- nextRound state (legalMoves state)]
 
 
+-- | Generates a list of tuples where each tuple represents a possible 
+-- resulting game state and the corresponding move.
 nextRound :: GameState -> [Move] -> [((Maybe GameState),Move)]
 nextRound state list = case list of
   [] -> []
   x:xs ->[((applyMove COMP1130 x state),x)] ++ (nextRound state xs)
 
-
+-- | Returns the current player based on the given game state.
 getPlayer :: GameState -> Player
 getPlayer state = case (turn state) of
   Turn a -> a
