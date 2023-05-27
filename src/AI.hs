@@ -3,8 +3,7 @@
 {-|
 Module      : AI
 Description : AIs for KangaroosAndWombats
-Copyright   : (c) 2023 Jack Kelly / James Bacon / Nicholas Meihlbradt / 
-                       Donovan Crichton
+Copyright   : (c) 2023 Pratham Roy
 License     : AllRightsReserved
 -}
 module AI where
@@ -79,7 +78,7 @@ nextMove state depth = snd $ maximumBy (\(h1, _) (h2, _) ->
 nextRound :: GameState -> [Move] -> [((Maybe GameState),Move)]
 nextRound state list = case list of
   [] -> []
-  x:xs ->[((applyMove COMP1130 x state),x)] ++ (nextRound state xs)
+  x:xs ->[((applyMove COMP1100 x state),x)] ++ (nextRound state xs)
 
 -- | Returns the current player based on the given game state.
 getPlayer :: GameState -> Player
