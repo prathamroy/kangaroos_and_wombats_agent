@@ -46,15 +46,15 @@ greedy state = nextMove state 2
 heuristic :: Int -> Player -> GameState -> Int
 heuristic depth player state
   | depth <= 0 = evaluateState player state
+  | null moves = evaluateState player state  -- Handle empty list of moves
   | otherwise =
-    let moves = legalMoves state
-        nextStates = map (\move -> fromJust (applyMove COMP1100 move 
-                     state)) moves
+    let nextStates = map (\move -> fromJust (applyMove COMP1100 move state)) moves
         opponent = otherPlayer player
-        opponentHeuristics = map (\nextState -> heuristic (depth - 1) 
-                             opponent nextState) nextStates
+        opponentHeuristics = map (\nextState -> heuristic (depth - 1) opponent nextState) nextStates
         bestOpponentHeuristic = maximum opponentHeuristics
     in bestOpponentHeuristic - evaluateState player state
+  where
+    moves = legalMoves state
 
 
 -- | Evaluates the game state based on the number of pieces for the player.
