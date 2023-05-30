@@ -26,7 +26,7 @@ data AIFunc
 -- their attention to marking.
 ais :: [(String, AIFunc)]
 ais = [ ("FLM", NoLookahead firstLegalMove),
-        ("default",NoLookahead (greedy))
+        ("default",NoLookahead greedy)
       ]
 
 -- | A very simple AI, which picks the first move returned by the
@@ -46,15 +46,23 @@ greedy state = nextMove state 2
 heuristic :: Int -> Player -> GameState -> Int
 heuristic depth player state
   | depth <= 0 = evaluateState player state
-  | null moves = evaluateState player state  -- Handle empty list of moves
-  | otherwise =
-    let nextStates = map (\move -> fromJust (applyMove COMP1100 move state)) moves
-        opponent = otherPlayer player
-        opponentHeuristics = map (\nextState -> heuristic (depth - 1) opponent nextState) nextStates
-        bestOpponentHeuristic = maximum opponentHeuristics
-    in bestOpponentHeuristic - evaluateState player state
+  | null moves = evaluateState player state 
+  | otherwise = (bestOpponentHeuristic depth player state) - 
+                 evaluateState player state
   where
     moves = legalMoves state
+
+
+-- | A method that returns the heuristic value based on the defined 
+-- game logic.
+bestOpponentHeuristic :: Int -> Player -> GameState -> Int
+bestOpponentHeuristic depth player state = maximum (map (\nextState -> 
+                                     heuristic (depth - 1) 
+                                     (otherPlayer player) nextState) (map 
+                                     (\move -> fromJust (applyMove 
+                                     COMP1100 move state)) moves))
+    where
+      moves = legalMoves state
 
 
 -- | Evaluates the game state based on the number of pieces for the player.
